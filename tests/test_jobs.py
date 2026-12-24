@@ -110,6 +110,25 @@ def test_delete_and_clear_jobs(manager, tiny_video):
     assert ids == {running.id}
 
 
+def test_list_returns_all_jobs_oldest_first(manager, tmp_path):
+    from backend.jobs import Job
+    for i in range(24):
+        job = Job(
+            id=f"job-{i:02d}",
+            dir=tmp_path,
+            input_path=tmp_path / f"{i:02d}.mkv",
+            original_filename=f"episode-{i + 1:02d}.mkv",
+            created_at=1000.0 + i,
+        )
+        manager._jobs[job.id] = job
+    listed = manager.list()
+    assert len(listed) == 24
+    assert [job.original_filename for job in listed] == [
+        f"episode-{i + 1:02d}.mkv" for i in range(24)
+    ]
+    assert len(manager.list(limit=20)) == 20
+
+
 def test_output_format_mkv_creates_mkv_download(manager, tiny_video, cpu_engine):
     job = manager.create_job("tiny.mkv", tiny_video.read_bytes())
     manager.start(job.id, ENGINE, 2, options={

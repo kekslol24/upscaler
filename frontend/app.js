@@ -48,10 +48,13 @@ const downloadAltLink = $("downloadAltLink");
 const outputPath = $("outputPath");
 const jobsSection = $("jobsSection");
 const jobsBody = $("jobsBody");
+const jobsPagination = $("jobsPagination");
 const clearJobsBtn = $("clearJobsBtn");
 
 //: statuses the backend allows deleting (active renders must be cancelled)
 const REMOVABLE_STATUSES = new Set(["uploaded", "done", "error", "cancelled"]);
+const JOBS_PER_PAGE = 10;
+let jobsPage = 1;
 
 let engines = [];
 let presets = [];
@@ -693,13 +696,17 @@ async function loadJobs() {
   } catch {
     return;
   }
+  const totalPages = Math.max(1, Math.ceil(jobs.length / JOBS_PER_PAGE));
+  jobsPage = Math.min(Math.max(1, jobsPage), totalPages);
+  const pageStart = (jobsPage - 1) * JOBS_PER_PAGE;
+  const pageJobs = jobs.slice(pageStart, pageStart + JOBS_PER_PAGE);
   jobsBody.innerHTML = "";
   jobsSection.hidden = jobs.length === 0;
   const removable = jobs.filter((job) => REMOVABLE_STATUSES.has(job.status));
   clearJobsBtn.hidden = removable.length === 0;
   clearJobsBtn.disabled = uploading;
   renderAllBtn.disabled = uploading || !jobs.some((job) => job.status === "uploaded");
-  for (const job of jobs) {
+  for (const job of pageJobs) {
     const tr = document.createElement("tr");
     const render = job.scale ? describeRender(job) : "not rendered";
     const status = (job.status === "running" || job.status === "paused")
@@ -793,6 +800,59 @@ async function loadJobs() {
     }
     jobsBody.appendChild(tr);
   }
+  renderJobsPagination(totalPages);
+}
+
+function paginationItems(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current - 1, current, current + 1]);
+  if (current <= 3) for (const p of [2, 3, 4]) pages.add(p);
+  if (current >= total - 2) for (let p = total - 3; p < total; p++) pages.add(p);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const items = [];
+  let previous = 0;
+  for (const p of sorted) {
+    if (p - previous > 1) items.push(null);
+    items.push(p);
+    previous = p;
+  }
+  return items;
+}
+
+function renderJobsPagination(totalPages) {
+  jobsPagination.innerHTML = "";
+  jobsPagination.hidden = totalPages <= 1;
+  if (totalPages <= 1) return;
+
+  const addButton = (label, page, options = {}) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `small ${options.active ? "pagination-active" : "secondary"}`;
+    btn.textContent = label;
+    if (options.label) btn.setAttribute("aria-label", options.label);
+    if (options.active) btn.setAttribute("aria-current", "page");
+    btn.disabled = Boolean(options.disabled || options.active);
+    if (!btn.disabled) {
+      btn.addEventListener("click", () => {
+        jobsPage = page;
+        loadJobs();
+      });
+    }
+    jobsPagination.appendChild(btn);
+  };
+
+  addButton("‹", jobsPage - 1, { label: "Previous page", disabled: jobsPage === 1 });
+  for (const item of paginationItems(jobsPage, totalPages)) {
+    if (item === null) {
+      const gap = document.createElement("span");
+      gap.className = "pagination-ellipsis";
+      gap.textContent = "…";
+      jobsPagination.appendChild(gap);
+    } else {
+      addButton(String(item), item, { label: `Page ${item}`, active: item === jobsPage });
+    }
+  }
+  addButton("›", jobsPage + 1, { label: "Next page", disabled: jobsPage === totalPages });
 }
 
 // -- init ----------------------------------------------------------------

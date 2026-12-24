@@ -515,11 +515,13 @@ class JobManager:
         with self._lock:
             return self._jobs.get(job_id)
 
-    def list(self, limit: int = 20) -> list[Job]:
+    def list(self, limit: int | None = None) -> list[Job]:
         with self._lock:
             recent = sorted(
                 self._jobs.values(), key=lambda j: j.created_at, reverse=True
-            )[:limit]
+            )
+            if limit is not None:
+                recent = recent[:limit]
             return sorted(recent, key=lambda j: j.created_at)
 
     def delete(self, job_id: str) -> None:

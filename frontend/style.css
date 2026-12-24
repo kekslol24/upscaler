@@ -259,3 +259,25 @@ button:disabled {
   gap: 0.4rem;
   justify-content: flex-end;
 }
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 1rem;
+}
+
+.pagination button.pagination-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  opacity: 1;
+  cursor: default;
+}
+
+.pagination-ellipsis {
+  color: var(--muted);
+  padding: 0 0.2rem;
+}
